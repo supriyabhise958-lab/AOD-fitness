@@ -1,0 +1,295 @@
+<meta name='viewport' content='width=device-width, initial-scale=1'/><!DOCTYPE html>
+<html lang="hi">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, user-scalable=no">
+    <title>AOD Fitness Pro - Advanced Cloud</title>
+    
+    <script src="https://www.gstatic.com/firebasejs/9.15.0/firebase-app-compat.js"></script>
+    <script src="https://www.gstatic.com/firebasejs/9.15.0/firebase-auth-compat.js"></script>
+    <script src="https://www.gstatic.com/firebasejs/9.15.0/firebase-firestore-compat.js"></script>
+    <script src="https://cdnjs.cloudflare.com/ajax/libs/jspdf/2.5.1/jspdf.umd.min.js"></script>
+    <script src="https://cdnjs.cloudflare.com/ajax/libs/jspdf-autotable/3.5.25/jspdf.plugin.autotable.min.js"></script>
+
+    <link href="https://fonts.googleapis.com/css2?family=Poppins:wght@300;400;600;700&display=swap" rel="stylesheet">
+    <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.0.0/css/all.min.css">
+
+    <style>
+        :root { --primary: #007BFF; --success: #28a745; --danger: #dc3545; --dark: #212529; --warning: #ffc107; }
+        * { box-sizing: border-box; font-family: 'Poppins', sans-serif; -webkit-tap-highlight-color: transparent; }
+        body { margin: 0; background-color: #f4f7f6; padding-bottom: 30px; }
+
+        /* Smooth Loading */
+        #loading-screen { position: fixed; inset: 0; background: white; z-index: 9999; display: flex; align-items: center; justify-content: center; }
+
+        /* Login */
+        #login-section { padding: 80px 20px; text-align: center; }
+        .login-card { background: white; padding: 30px; border-radius: 25px; box-shadow: 0 10px 30px rgba(0,0,0,0.1); }
+        
+        /* Navigation */
+        .top-bar { width: 100%; height: 70px; background: var(--primary); display: flex; align-items: center; justify-content: space-between; padding: 0 20px; position: fixed; top: 0; z-index: 1200; color: white; }
+        .category-wrapper { position: fixed; top: 70px; width: 100%; background: white; z-index: 1100; padding: 12px 0; display: flex; justify-content: space-around; border-bottom: 1px solid #eee; }
+        .nav-pill { display: flex; flex-direction: column; align-items: center; color: #888; border: none; background: none; flex: 1; font-size: 10px; font-weight: 600; transition: 0.3s; }
+        .nav-pill i { font-size: 18px; margin-bottom: 4px; }
+        .nav-pill.active { color: var(--primary); border-bottom: 3px solid var(--primary); }
+
+        .main-container { padding: 165px 16px 20px; display: flex; flex-direction: column; gap: 15px; }
+
+        /* Cards */
+        .student-card { border-radius: 20px; padding: 18px; color: white; background: linear-gradient(135deg, #1a73e8 0%, #0056b3 100%); position: relative; }
+        .red-card { background: linear-gradient(135deg, #d93025 0%, #b3261e 100%); }
+        .wait-card { background: linear-gradient(135deg, #6c757d 0%, #495057 100%); }
+        .card-header h2 { margin: 0; font-size: 18px; }
+        .icon-row { display: flex; gap: 10px; margin-top: 15px; border-top: 1px solid rgba(255,255,255,0.2); padding-top: 12px; }
+        .row-btn { width: 42px; height: 42px; background: white; border-radius: 10px; display: flex; align-items: center; justify-content: center; text-decoration: none; font-size: 18px; color: var(--dark); }
+        .btn-wa { color: #25D366; } .btn-map { color: #EA4335; }
+        .btn-action { margin-left: auto; background: rgba(255,255,255,0.2); color: white; border: none; width: 42px; border-radius: 10px; height: 42px; }
+
+        /* Drawer & Modals */
+        .side-drawer { position: fixed; top: 0; right: -300px; width: 285px; height: 100%; background: #fff; z-index: 2500; transition: 0.3s ease; padding: 25px; box-shadow: -5px 0 25px rgba(0,0,0,0.1); }
+        .side-drawer.open { right: 0; }
+        .menu-item { padding: 15px 10px; border-bottom: 1px solid #f5f5f5; display: flex; align-items: center; gap: 12px; color: #444; font-size: 14px; }
+        .menu-item i { color: var(--primary); width: 20px; }
+
+        .hidden { display: none; }
+        .btn-save { background: var(--primary); color: white; border: none; padding: 14px; width: 100%; border-radius: 12px; font-weight: 600; margin-top: 10px; }
+        input { width: 100%; padding: 12px; border: 1px solid #ddd; border-radius: 10px; margin-top: 10px; }
+        
+        .overlay { position: fixed; inset: 0; background: rgba(0,0,0,0.6); display: none; z-index: 2000; }
+        .modal { position: fixed; top: 50%; left: 50%; transform: translate(-50%, -50%); background: white; width: 90%; max-width: 400px; padding: 25px; border-radius: 20px; display: none; z-index: 6000; max-height: 85vh; overflow-y: auto; }
+        
+        /* Success Screen */
+        .success-overlay { position: fixed; inset: 0; background: var(--success); z-index: 9999; display: none; flex-direction: column; align-items: center; justify-content: center; color: white; text-align: center; }
+        .success-overlay i { font-size: 80px; margin-bottom: 20px; }
+    </style>
+</head>
+<body>
+
+    <div id="loading-screen"><i class="fas fa-circle-notch fa-spin fa-2x" style="color:var(--primary)"></i></div>
+
+    <div id="login-section" class="hidden">
+        <div class="login-card">
+            <h2 style="color:var(--primary)">AOD PRO LOGIN</h2>
+            <input type="email" id="email" placeholder="Email (test@gmail.com)">
+            <input type="password" id="password" placeholder="Password">
+            <button class="btn-save" onclick="login()">LOGIN</button>
+            <p style="font-size:12px; color:#666;" onclick="register()">Create Account?</p>
+        </div>
+    </div>
+
+    <div id="app-section" class="hidden">
+        <header class="top-bar">
+            <div style="font-weight:700; font-size:18px;">AOD FITNESS PRO</div>
+            <div onclick="toggleDrawer(true)"><i class="fas fa-bars"></i></div>
+        </header>
+
+        <nav class="category-wrapper">
+            <button class="nav-pill active" id="tab-pickup" onclick="setTab('pickup')"><i class="fas fa-route"></i><span>Pickup</span></button>
+            <button class="nav-pill" id="tab-wait" onclick="setTab('wait')"><i class="fas fa-clock"></i><span>Waiting</span></button>
+            <button class="nav-pill" id="tab-cancel" onclick="setTab('cancel')"><i class="fas fa-user-slash"></i><span>Cancelled</span></button>
+        </nav>
+
+        <main class="main-container" id="listContainer"></main>
+    </div>
+
+    <div class="overlay" id="overlay" onclick="closeAll()"></div>
+    
+    <div class="side-drawer" id="drawer">
+        <div style="font-weight:700; margin-bottom:20px; color:var(--primary);">MENU</div>
+        <div class="menu-item" onclick="openAdd()"><i class="fas fa-plus"></i> Add Student</div>
+        <div class="menu-item" onclick="generateReport('daily')"><i class="fas fa-file-pdf"></i> Daily PDF Report</div>
+        <div class="menu-item" onclick="generateReport('monthly')"><i class="fas fa-calendar-alt"></i> Monthly PDF</div>
+        <div class="menu-item" onclick="sendWA_Automation()"><i class="fab fa-whatsapp"></i> WA Automation</div>
+        <div class="menu-item" onclick="logout()" style="color:var(--danger)"><i class="fas fa-power-off"></i> Logout</div>
+    </div>
+
+    <div class="modal" id="studentModal">
+        <h3>Student Form</h3>
+        <input type="hidden" id="editId">
+        <input type="text" id="sName" placeholder="Name">
+        <input type="tel" id="sPhone" placeholder="Mobile">
+        <input type="text" id="sArea" placeholder="Area">
+        <input type="time" id="sTime">
+        <div id="daysBox" style="display:grid; grid-template-columns:1fr 1fr; gap:5px; margin-top:10px; font-size:12px;">
+            <label><input type="checkbox" value="Monday" checked> Mon</label>
+            <label><input type="checkbox" value="Tuesday" checked> Tue</label>
+            <label><input type="checkbox" value="Wednesday" checked> Wed</label>
+            <label><input type="checkbox" value="Thursday" checked> Thu</label>
+            <label><input type="checkbox" value="Friday" checked> Fri</label>
+            <label><input type="checkbox" value="Saturday" checked> Sat</label>
+            <label><input type="checkbox" value="Sunday"> Sun</label>
+        </div>
+        <button class="btn-save" onclick="saveToCloud()">SUBMIT DATA</button>
+    </div>
+
+    <div class="success-overlay" id="successScreen">
+        <i class="fas fa-check-circle"></i>
+        <h2 id="successMsg">Success!</h2>
+        <p>Data stored safely in Cloud</p>
+    </div>
+
+    <script>
+        const firebaseConfig = {
+            apiKey: "AIzaSyC4nNscCBubnw5AkgR4zqjAeiRpyAsm6KM",
+            authDomain: "aod-fitness-6efbb.firebaseapp.com",
+            projectId: "aod-fitness-6efbb",
+            storageBucket: "aod-fitness-6efbb.firebasestorage.app",
+            messagingSenderId: "183808824968",
+            appId: "1:183808824968:web:83bf9a2803ce3cadec713d"
+        };
+
+        firebase.initializeApp(firebaseConfig);
+        const auth = firebase.auth();
+        const db = firebase.firestore();
+
+        let students = [];
+        let activeTab = 'pickup';
+
+        // Fix Refresh/Login Issue
+        auth.onAuthStateChanged(user => {
+            document.getElementById('loading-screen').classList.add('hidden');
+            if (user) {
+                document.getElementById('login-section').classList.add('hidden');
+                document.getElementById('app-section').classList.remove('hidden');
+                loadData(user.uid);
+            } else {
+                document.getElementById('login-section').classList.remove('hidden');
+                document.getElementById('app-section').classList.add('hidden');
+            }
+        });
+
+        // Auth Logic
+        function login() {
+            const e = document.getElementById('email').value;
+            const p = document.getElementById('password').value;
+            auth.signInWithEmailAndPassword(e, p).catch(err => alert(err.message));
+        }
+
+        function register() {
+            const e = prompt("Enter Email:");
+            const p = prompt("Enter Password (6+ characters):");
+            if(e && p) auth.createUserWithEmailAndPassword(e, p).catch(err => alert(err.message));
+        }
+
+        // Data Sync
+        function loadData(uid) {
+            db.collection("students").where("driverId", "==", uid).onSnapshot(snap => {
+                students = [];
+                snap.forEach(doc => students.push({id: doc.id, ...doc.data()}));
+                render();
+            });
+        }
+
+        function setTab(t) {
+            activeTab = t;
+            document.querySelectorAll('.nav-pill').forEach(p => p.classList.remove('active'));
+            document.getElementById('tab-' + t).classList.add('active');
+            render();
+        }
+
+        function render() {
+            const container = document.getElementById('listContainer');
+            container.innerHTML = '';
+            const today = new Intl.DateTimeFormat('en-US', { weekday: 'long' }).format(new Date());
+
+            students.sort((a,b) => a.time.localeCompare(b.time)).forEach(s => {
+                const isScheduled = s.days.includes(today);
+                const isCancelled = s.cancelDate === new Date().toLocaleDateString();
+
+                let show = false;
+                let cardClass = 'student-card';
+
+                if(activeTab === 'pickup' && isScheduled && !isCancelled) show = true;
+                if(activeTab === 'wait' && !isScheduled) { show = true; cardClass += ' wait-card'; }
+                if(activeTab === 'cancel' && isCancelled) { show = true; cardClass += ' red-card'; }
+
+                if(show) {
+                    const card = document.createElement('div');
+                    card.className = cardClass;
+                    card.innerHTML = `
+                        <div class="card-header">
+                            <h2>${s.name}</h2>
+                            <p><i class="far fa-clock"></i> ${s.time} | ${s.area}</p>
+                        </div>
+                        <div class="icon-row">
+                            <a href="tel:${s.phone}" class="row-btn"><i class="fas fa-phone"></i></a>
+                            <a href="https://wa.me/91${s.phone}" class="row-btn btn-wa"><i class="fab fa-whatsapp"></i></a>
+                            <a href="https://www.google.com/maps?q=${s.area}" class="row-btn btn-map"><i class="fas fa-location-arrow"></i></a>
+                            <button onclick="toggleCancel('${s.id}', ${isCancelled})" class="btn-action">
+                                <i class="fas ${isCancelled ? 'fa-undo' : 'fa-times'}"></i>
+                            </button>
+                        </div>`;
+                    container.appendChild(card);
+                }
+            });
+        }
+
+        function toggleCancel(id, currentStatus) {
+            if(!confirm("Are you sure?")) return;
+            const date = currentStatus ? null : new Date().toLocaleDateString();
+            db.collection("students").doc(id).update({ cancelDate: date }).then(() => {
+                showSuccess(currentStatus ? "Pickup Restored" : "Pickup Cancelled");
+            });
+        }
+
+        function saveToCloud() {
+            const user = auth.currentUser;
+            const data = {
+                name: document.getElementById('sName').value,
+                phone: document.getElementById('sPhone').value,
+                area: document.getElementById('sArea').value,
+                time: document.getElementById('sTime').value,
+                days: Array.from(document.querySelectorAll('#daysBox input:checked')).map(c => c.value),
+                driverId: user.uid,
+                cancelDate: null
+            };
+            db.collection("students").add(data).then(() => {
+                closeAll();
+                showSuccess("Student Added!");
+            });
+        }
+
+        // Feature: PDF Reports
+        function generateReport(type) {
+            const { jsPDF } = window.jspdf;
+            const doc = new jsPDF();
+            doc.text(`AOD Fitness Pro - ${type.toUpperCase()} REPORT`, 14, 15);
+            
+            const rows = students.map(s => [s.name, s.time, s.area, s.phone]);
+            doc.autoTable({
+                head: [['Name', 'Time', 'Area', 'Phone']],
+                body: rows,
+                startY: 25
+            });
+            doc.save(`Report_${type}_${new Date().toLocaleDateString()}.pdf`);
+        }
+
+        // Feature: WA Automation (Send Template Message)
+        function sendWA_Automation() {
+            const msg = prompt("Template Message:", "Hello, I will be arriving for pickup in 5 minutes.");
+            if(msg) {
+                students.forEach(s => {
+                    if(s.days.includes(new Intl.DateTimeFormat('en-US', { weekday: 'long' }).format(new Date()))) {
+                        setTimeout(() => {
+                            window.open(`https://wa.me/91${s.phone}?text=${encodeURIComponent(msg)}`, '_blank');
+                        }, 500);
+                    }
+                });
+            }
+        }
+
+        // UI Feedback
+        function showSuccess(msg) {
+            document.getElementById('successMsg').innerText = msg;
+            const s = document.getElementById('successScreen');
+            s.style.display = 'flex';
+            setTimeout(() => s.style.display = 'none', 1500);
+        }
+
+        function toggleDrawer(v) { document.getElementById('drawer').classList.toggle('open', v); document.getElementById('overlay').style.display = v ? 'block' : 'none'; }
+        function openAdd() { toggleDrawer(false); document.getElementById('studentModal').style.display = 'block'; document.getElementById('overlay').style.display = 'block'; }
+        function closeAll() { document.querySelectorAll('.modal').forEach(m => m.style.display = 'none'); document.getElementById('overlay').style.display = 'none'; toggleDrawer(false); }
+        function logout() { auth.signOut().then(() => location.reload()); }
+    </script>
+</body>
+</html>
